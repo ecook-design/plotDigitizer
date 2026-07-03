@@ -1,0 +1,2016 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PlotDigitizer — Extract Data from Graphs</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --accent: #00c9ae;
+    --accent2: #ff6b35;
+    --accent3: #7c6fff;
+    --success: #00a87a;
+    --warn: #e6bb00;
+    --mono: 'Space Mono', monospace;
+    --sans: 'Syne', sans-serif;
+    --radius: 8px;
+  }
+
+  /* ── Dark theme (default) ── */
+  :root, [data-theme="dark"] {
+    --bg: #0d0f14;
+    --surface: #13161e;
+    --surface2: #1a1e28;
+    --surface3: #222736;
+    --border: #2a2f3d;
+    --text: #e8eaf0;
+    --text2: #8a90a4;
+    --text3: #4f5566;
+    --shadow: 0 4px 24px rgba(0,0,0,0.5);
+    --canvas-bg: #0d0f14;
+    --accent: #00e5c8;
+    --success: #00c896;
+    --warn: #ffd166;
+  }
+
+  /* ── Light theme ── */
+  [data-theme="light"] {
+    --bg: #f0f2f7;
+    --surface: #ffffff;
+    --surface2: #f5f6fa;
+    --surface3: #e8eaf2;
+    --border: #d0d4e4;
+    --text: #1a1d2e;
+    --text2: #5a6080;
+    --text3: #9aa0bb;
+    --shadow: 0 4px 24px rgba(0,0,0,0.12);
+    --canvas-bg: #e8eaf0;
+    --accent: #009e8e;
+    --success: #00875f;
+    --warn: #b88a00;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    transition: background 0.25s, color 0.25s;
+  }
+
+  /* ── Header ── */
+  header {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 0 20px;
+    height: 52px;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+    background: var(--surface);
+  }
+  .logo {
+    font-family: var(--mono);
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--accent);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .logo span { color: var(--text2); }
+  .header-steps {
+    display: flex;
+    gap: 4px;
+    margin-left: auto;
+  }
+  .step-btn {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 12px;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text2);
+    font-family: var(--sans);
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.18s;
+  }
+  .step-btn .num {
+    width: 18px; height: 18px;
+    border-radius: 50%;
+    background: var(--surface3);
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text3);
+    transition: all 0.18s;
+  }
+  .step-btn.active {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: rgba(0,229,200,0.06);
+  }
+  .step-btn.active .num {
+    background: var(--accent);
+    color: var(--bg);
+  }
+  .step-btn.done { color: var(--text2); border-color: var(--border); }
+  .step-btn.done .num { background: var(--surface3); color: var(--success); }
+  .step-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+  /* ── Layout ── */
+  .app-body {
+    display: flex;
+    flex: 1;
+    overflow: hidden;
+  }
+
+  /* ── Sidebar ── */
+  .sidebar {
+    width: 280px;
+    flex-shrink: 0;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    transition: background 0.25s, border-color 0.25s;
+  }
+  .sidebar::-webkit-scrollbar { width: 4px; }
+  .sidebar::-webkit-scrollbar-track { background: transparent; }
+  .sidebar::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  .sidebar-section {
+    padding: 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .sidebar-section:last-child { border-bottom: none; }
+  .section-title {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text3);
+    margin-bottom: 12px;
+  }
+
+  label {
+    display: block;
+    font-size: 11px;
+    color: var(--text2);
+    margin-bottom: 5px;
+    font-weight: 500;
+  }
+  input[type=text], input[type=number], select {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 12px;
+    padding: 7px 10px;
+    outline: none;
+    transition: border-color 0.15s;
+    margin-bottom: 10px;
+  }
+  input:focus, select:focus { border-color: var(--accent); }
+  input[type=range] {
+    width: 100%;
+    margin-bottom: 8px;
+    accent-color: var(--accent);
+  }
+
+  .btn {
+    width: 100%;
+    padding: 9px 14px;
+    border-radius: var(--radius);
+    border: none;
+    font-family: var(--sans);
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.18s;
+    letter-spacing: 0.03em;
+    margin-bottom: 6px;
+  }
+  .btn:last-child { margin-bottom: 0; }
+  .btn-primary {
+    background: var(--accent);
+    color: var(--bg);
+  }
+  .btn-primary:hover { filter: brightness(1.1); }
+  .btn-secondary {
+    background: var(--surface3);
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+  .btn-secondary:hover { border-color: var(--accent); color: var(--accent); }
+  .btn-danger {
+    background: transparent;
+    color: #ff5555;
+    border: 1px solid #ff555533;
+  }
+  .btn-danger:hover { background: #ff555515; border-color: #ff5555; }
+  .btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+  /* Calibration points list */
+  .cal-point {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 10px;
+    border-radius: var(--radius);
+    background: var(--surface2);
+    margin-bottom: 6px;
+    font-size: 11px;
+  }
+  .cal-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .cal-label { color: var(--text2); flex: 1; font-family: var(--mono); }
+  .cal-val { color: var(--accent); font-family: var(--mono); }
+  .cal-status { font-size: 10px; }
+  .cal-status.ok { color: var(--success); }
+  .cal-status.pending { color: var(--warn); }
+  .cal-del {
+    width: 18px; height: 18px;
+    border-radius: 4px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text3);
+    font-size: 11px;
+    line-height: 1;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.15s;
+    flex-shrink: 0;
+    padding: 0;
+  }
+  .cal-del:hover { background: rgba(255,85,85,0.15); border-color: #ff5555; color: #ff5555; }
+
+  /* Color swatch */
+  .color-swatch-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  #colorSwatch {
+    width: 36px; height: 36px;
+    border-radius: var(--radius);
+    border: 2px solid var(--border);
+    flex-shrink: 0;
+    cursor: pointer;
+  }
+  .swatch-info { font-family: var(--mono); font-size: 11px; color: var(--text2); }
+
+  /* Data table mini */
+  .data-table-wrap {
+    max-height: 180px;
+    overflow-y: auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    margin-bottom: 10px;
+  }
+  .data-table-wrap::-webkit-scrollbar { width: 4px; }
+  .data-table-wrap::-webkit-scrollbar-thumb { background: var(--border); }
+  table { width: 100%; border-collapse: collapse; font-size: 11px; }
+  thead th {
+    background: var(--surface3);
+    padding: 6px 10px;
+    text-align: left;
+    color: var(--text3);
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.06em;
+    position: sticky; top: 0;
+  }
+  tbody tr:nth-child(even) { background: var(--surface2); }
+  tbody td {
+    padding: 4px 10px;
+    font-family: var(--mono);
+    color: var(--text);
+    font-size: 11px;
+  }
+
+  /* ── Canvas area ── */
+  .canvas-area {
+    flex: 1;
+    background: var(--canvas-bg);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    position: relative;
+    transition: background 0.25s;
+  }
+
+  .canvas-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 16px;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+    background: var(--surface);
+  }
+  .tool-btn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text2);
+    font-family: var(--sans);
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .tool-btn.active {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: rgba(0,229,200,0.08);
+  }
+  .tool-btn:hover:not(.active) { border-color: var(--text3); color: var(--text); }
+  .tool-icon { font-size: 14px; }
+
+  .canvas-hint {
+    position: absolute;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(13,15,20,0.9);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 6px 16px;
+    font-size: 11px;
+    color: var(--text2);
+    pointer-events: none;
+    white-space: nowrap;
+    z-index: 10;
+    font-family: var(--mono);
+    backdrop-filter: blur(6px);
+  }
+  .canvas-hint em { color: var(--accent); font-style: normal; }
+
+  .canvas-wrap {
+    flex: 1;
+    overflow: hidden;
+    position: relative;
+  }
+
+  #mainCanvas {
+    position: absolute;
+    top: 0; left: 0;
+    cursor: crosshair;
+    transform-origin: top left;
+  }
+
+  /* ── Upload overlay ── */
+  .upload-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 20;
+  }
+  .upload-zone {
+    width: 440px;
+    border: 2px dashed var(--border);
+    border-radius: 16px;
+    padding: 48px 32px;
+    text-align: center;
+    background: var(--surface);
+    transition: all 0.2s;
+    cursor: pointer;
+  }
+  .upload-zone:hover, .upload-zone.drag-over {
+    border-color: var(--accent);
+    background: rgba(0,229,200,0.04);
+  }
+  .upload-icon { font-size: 48px; margin-bottom: 16px; }
+  .upload-title { font-size: 20px; font-weight: 800; margin-bottom: 8px; }
+  .upload-sub { font-size: 13px; color: var(--text2); margin-bottom: 20px; line-height: 1.5; }
+  .upload-btn {
+    display: inline-block;
+    padding: 10px 24px;
+    background: var(--accent);
+    color: var(--bg);
+    border-radius: var(--radius);
+    font-weight: 700;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  #fileInput { display: none; }
+
+  /* ── Right panel: preview chart ── */
+  .right-panel {
+    width: 260px;
+    flex-shrink: 0;
+    background: var(--surface);
+    border-left: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .right-header {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text3);
+  }
+  #previewCanvas {
+    width: 100%;
+    height: 220px;
+    display: block;
+  }
+  .stats-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1px;
+    background: var(--border);
+    border-top: 1px solid var(--border);
+  }
+  .stat-cell {
+    background: var(--surface);
+    padding: 10px 12px;
+  }
+  .stat-label { font-size: 9px; color: var(--text3); font-family: var(--mono); letter-spacing: 0.08em; text-transform: uppercase; }
+  .stat-value { font-size: 14px; font-weight: 700; color: var(--accent); font-family: var(--mono); margin-top: 2px; }
+
+  /* ── Notifications ── */
+  #toast {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    background: var(--surface3);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent);
+    color: var(--text);
+    font-size: 12px;
+    font-family: var(--mono);
+    padding: 10px 16px;
+    border-radius: var(--radius);
+    transform: translateY(60px);
+    opacity: 0;
+    transition: all 0.25s;
+    z-index: 999;
+    pointer-events: none;
+    max-width: 280px;
+  }
+  #toast.show { transform: translateY(0); opacity: 1; }
+
+  /* Inline calibration input box */
+  .cal-input-box {
+    background: var(--surface2);
+    border: 1px solid var(--accent);
+    border-radius: var(--radius);
+    padding: 12px;
+    margin-bottom: 10px;
+    animation: slideIn 0.18s ease;
+  }
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateY(-6px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .cal-input-box .cib-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .cal-input-box .cib-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .cal-input-box .cib-label {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text);
+    flex: 1;
+  }
+  .cal-input-box .cib-sub {
+    font-size: 10px;
+    color: var(--text3);
+    font-family: var(--mono);
+  }
+  .cal-input-box input[type=number] {
+    margin-bottom: 8px;
+    font-size: 14px;
+    padding: 8px 10px;
+    border-color: var(--accent);
+  }
+  .cal-input-box .cib-actions {
+    display: flex;
+    gap: 6px;
+  }
+  .cal-input-box .cib-actions .btn {
+    flex: 1;
+    margin-bottom: 0;
+    padding: 7px 10px;
+    font-size: 11px;
+  }
+
+  .hidden { display: none !important; }
+
+  /* Zoom indicator */
+  .zoom-badge {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    background: rgba(13,15,20,0.85);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 3px 10px;
+    font-size: 11px;
+    font-family: var(--mono);
+    color: var(--text2);
+    pointer-events: none;
+    z-index: 5;
+  }
+
+  /* Axis toggle row */
+  .toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+  }
+  .toggle-label { font-size: 11px; color: var(--text2); }
+  .toggle {
+    position: relative;
+    width: 32px; height: 18px;
+  }
+  .toggle input { opacity: 0; width: 0; height: 0; }
+  .toggle-slider {
+    position: absolute;
+    inset: 0;
+    background: var(--surface3);
+    border-radius: 9px;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+  .toggle-slider::before {
+    content: '';
+    position: absolute;
+    width: 12px; height: 12px;
+    left: 3px; top: 3px;
+    background: var(--text3);
+    border-radius: 50%;
+    transition: all 0.2s;
+  }
+  .toggle input:checked + .toggle-slider { background: var(--accent); }
+  .toggle input:checked + .toggle-slider::before {
+    transform: translateX(14px);
+    background: var(--bg);
+  }
+
+  /* Edit toolbar in extract panel */
+  .edit-toolbar {
+    display: flex;
+    gap: 4px;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+  }
+  .edit-tool-btn {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    padding: 7px 4px;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text2);
+    font-family: var(--sans);
+    font-size: 10px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+    line-height: 1.2;
+  }
+  .edit-tool-btn .et-icon { font-size: 15px; }
+  .edit-tool-btn.active {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: rgba(0,229,200,0.08);
+  }
+  .edit-tool-btn:hover:not(.active) { border-color: var(--text3); color: var(--text); }
+  .sel-count {
+    font-size: 10px;
+    font-family: var(--mono);
+    color: var(--text3);
+    margin-bottom: 6px;
+    min-height: 14px;
+  }
+  .sel-count em { color: var(--accent2); font-style: normal; font-weight: 700; }
+
+  /* Overlay canvas for box/lasso drawing — sits above main canvas, no transform */
+  #overlayCanvas {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    pointer-events: none;
+    z-index: 6;
+  }
+
+  .progress-bar {
+    height: 4px;
+    background: var(--surface3);
+    border-radius: 2px;
+    margin: 8px 0;
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    background: var(--accent);
+    border-radius: 2px;
+    transition: width 0.3s;
+    width: 0%;
+  }
+
+  /* ── Theme toggle ── */
+  .theme-toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-left: auto;
+    margin-right: 8px;
+  }
+  #themeBtn {
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    border: 1px solid var(--border);
+    background: var(--surface2);
+    color: var(--text2);
+    font-size: 16px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.2s;
+    flex-shrink: 0;
+  }
+  #themeBtn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: var(--surface3);
+  }
+
+  .separator { height: 1px; background: var(--border); margin: 4px 0 12px; }
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<header>
+  <div class="logo">Plot<span>Digitizer</span></div>
+  <div class="header-steps" id="headerSteps">
+    <button class="step-btn active" data-step="0" id="sBtn0"><span class="num">1</span> Upload</button>
+    <button class="step-btn" data-step="1" id="sBtn1" disabled><span class="num">2</span> Calibrate</button>
+    <button class="step-btn" data-step="2" id="sBtn2" disabled><span class="num">3</span> Extract</button>
+    <button class="step-btn" data-step="3" id="sBtn3" disabled><span class="num">4</span> Export</button>
+  </div>
+  <div class="theme-toggle">
+    <button id="themeBtn" title="Toggle light / dark mode">🌙</button>
+  </div>
+</header>
+
+<!-- Body -->
+<div class="app-body">
+
+  <!-- Sidebar -->
+  <div class="sidebar" id="sidebar">
+
+    <!-- Step 0: Upload panel placeholder (mostly shown in canvas) -->
+    <div class="sidebar-section" id="panelUpload">
+      <div class="section-title">Image</div>
+      <button class="btn btn-secondary" id="btnChangeImage">↑ Load New Image</button>
+      <div id="imgInfo" style="font-size:11px;color:var(--text3);font-family:var(--mono);margin-top:6px;"></div>
+    </div>
+
+    <!-- Step 1: Calibration -->
+    <div class="sidebar-section hidden" id="panelCalibrate">
+      <div class="section-title">Axis Calibration</div>
+      <p style="font-size:11px;color:var(--text2);margin-bottom:12px;line-height:1.5">Click 4 known points on the axes (2 for X, 2 for Y). Enter each value in the sidebar — the chart stays visible.</p>
+      <div id="calPointsList"></div>
+      <!-- Inline value entry — shown after each click -->
+      <div id="calInputBox" class="cal-input-box hidden">
+        <div class="cib-header">
+          <div class="cib-dot" id="cibDot"></div>
+          <span class="cib-label" id="cibLabel">Enter value</span>
+          <span class="cib-sub" id="cibSub"></span>
+        </div>
+        <input type="number" id="cibInput" step="any" placeholder="Enter real-world value">
+        <div class="cib-actions">
+          <button class="btn btn-primary" id="cibOk">✓ Confirm</button>
+          <button class="btn btn-secondary" id="cibCancel">✕</button>
+        </div>
+      </div>
+      <div class="separator"></div>
+      <div class="toggle-row">
+        <span class="toggle-label">Log scale X</span>
+        <label class="toggle"><input type="checkbox" id="logX"><span class="toggle-slider"></span></label>
+      </div>
+      <div class="toggle-row">
+        <span class="toggle-label">Log scale Y</span>
+        <label class="toggle"><input type="checkbox" id="logY"><span class="toggle-slider"></span></label>
+      </div>
+      <div class="separator"></div>
+      <button class="btn btn-danger" id="btnClearCal">✕ Clear Calibration</button>
+    </div>
+
+    <!-- Step 2: Extract -->
+    <div class="sidebar-section hidden" id="panelExtract">
+      <div class="section-title">Extraction Mode</div>
+      <div style="display:flex;gap:6px;margin-bottom:12px">
+        <button class="btn btn-secondary" id="btnModeManual" style="flex:1" onclick="setExtractionMode('manual')">✦ Manual</button>
+        <button class="btn btn-secondary" id="btnModeAuto" style="flex:1" onclick="setExtractionMode('auto')">⚡ Auto</button>
+      </div>
+
+      <!-- Edit tools — always visible once image loaded -->
+      <div class="section-title" style="margin-top:4px">Edit Tools</div>
+      <div class="edit-toolbar">
+        <button class="edit-tool-btn active" id="etAdd" title="Click canvas to add a point">
+          <span class="et-icon">✦</span>Add
+        </button>
+        <button class="edit-tool-btn" id="etSelect" title="Click a point to select / deselect">
+          <span class="et-icon">↖</span>Select
+        </button>
+        <button class="edit-tool-btn" id="etBox" title="Drag a rectangle to select points">
+          <span class="et-icon">⬚</span>Box
+        </button>
+        <button class="edit-tool-btn" id="etLasso" title="Draw a freehand shape to select points">
+          <span class="et-icon">⌖</span>Lasso
+        </button>
+      </div>
+      <div class="sel-count" id="selCount"></div>
+      <div style="display:flex;gap:6px;margin-bottom:10px">
+        <button class="btn btn-secondary" id="btnDeleteSelected" style="flex:1;font-size:11px" disabled>🗑 Delete Selected</button>
+        <button class="btn btn-secondary" id="btnSelectAll" style="flex:1;font-size:11px">Select All</button>
+      </div>
+
+      <div class="separator"></div>
+
+      <!-- Auto mode settings -->
+      <div id="autoInfo" class="hidden">
+        <p style="font-size:11px;color:var(--text2);margin-bottom:10px;line-height:1.5">Pick the curve color, set tolerance, then run auto-trace.</p>
+        <label>Curve Color</label>
+        <div class="color-swatch-row">
+          <canvas id="colorSwatch" width="36" height="36" title="Click on the image to pick curve color"></canvas>
+          <div class="swatch-info" id="swatchHex">#—</div>
+        </div>
+        <label>Color Tolerance <span id="tolVal" style="color:var(--accent)">30</span></label>
+        <input type="range" min="5" max="120" value="30" id="tolerance">
+        <label>X Resolution (columns sampled)</label>
+        <input type="number" id="xResolution" value="200" min="10" max="1000">
+        <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+        <button class="btn btn-primary" id="btnAutoTrace">⚡ Run Auto-Trace</button>
+        <div class="separator"></div>
+      </div>
+
+      <button class="btn btn-primary" id="btnFinishExtract">→ Finish &amp; Export</button>
+      <button class="btn btn-danger" id="btnClearPoints">✕ Clear All Points</button>
+    </div>
+
+    <!-- Step 3: Export -->
+    <div class="sidebar-section hidden" id="panelExport">
+      <div class="section-title">Export</div>
+      <div class="data-table-wrap" id="dataTableWrap">
+        <table>
+          <thead><tr><th>#</th><th>X</th><th>Y</th></tr></thead>
+          <tbody id="dataTableBody"></tbody>
+        </table>
+      </div>
+      <div id="statsArea" style="margin-bottom:10px"></div>
+      <button class="btn btn-primary" id="btnDownloadCSV">↓ Download CSV</button>
+      <button class="btn btn-secondary" id="btnCopyData">⎘ Copy to Clipboard</button>
+    </div>
+
+  </div>
+
+  <!-- Canvas area -->
+  <div class="canvas-area" id="canvasArea">
+    <!-- Upload overlay -->
+    <div class="upload-overlay" id="uploadOverlay">
+      <div class="upload-zone" id="uploadZone">
+        <div class="upload-icon">📈</div>
+        <div class="upload-title">Drop your graph here</div>
+        <div class="upload-sub">Upload any image of a chart, graph, or plot<br>and extract the numerical data.</div>
+        <label class="upload-btn" for="fileInput">Choose Image</label>
+        <input type="file" id="fileInput" accept="image/*">
+      </div>
+    </div>
+
+    <!-- Canvas toolbar -->
+    <div class="canvas-toolbar hidden" id="canvasToolbar">
+      <button class="tool-btn" id="toolZoomIn" title="Zoom In">
+        <span class="tool-icon">+</span> Zoom In
+      </button>
+      <button class="tool-btn" id="toolZoomOut" title="Zoom Out">
+        <span class="tool-icon">−</span> Zoom Out
+      </button>
+      <button class="tool-btn" id="toolFit" title="Fit to window">
+        <span class="tool-icon">⊡</span> Fit
+      </button>
+      <div style="width:1px;height:20px;background:var(--border);margin:0 4px"></div>
+      <button class="tool-btn" id="toolPan" title="Pan mode">
+        <span class="tool-icon">✥</span> Pan
+      </button>
+      <span style="font-size:11px;color:var(--text3);font-family:var(--mono);margin-left:auto" id="coordDisplay">x: — y: —</span>
+    </div>
+
+    <!-- Main canvas wrap -->
+    <div class="canvas-wrap" id="canvasWrap">
+      <canvas id="mainCanvas"></canvas>
+      <canvas id="overlayCanvas"></canvas>
+      <div class="zoom-badge hidden" id="zoomBadge">100%</div>
+    </div>
+
+    <div class="canvas-hint hidden" id="canvasHint"></div>
+  </div>
+
+  <!-- Right panel -->
+  <div class="right-panel" id="rightPanel">
+    <div class="right-header">Data Preview</div>
+    <canvas id="previewCanvas"></canvas>
+    <div class="stats-grid">
+      <div class="stat-cell">
+        <div class="stat-label">Points</div>
+        <div class="stat-value" id="statPoints">0</div>
+      </div>
+      <div class="stat-cell">
+        <div class="stat-label">X Range</div>
+        <div class="stat-value" id="statXRange">—</div>
+      </div>
+      <div class="stat-cell">
+        <div class="stat-label">X Min</div>
+        <div class="stat-value" id="statXMin">—</div>
+      </div>
+      <div class="stat-cell">
+        <div class="stat-label">X Max</div>
+        <div class="stat-value" id="statXMax">—</div>
+      </div>
+      <div class="stat-cell">
+        <div class="stat-label">Y Min</div>
+        <div class="stat-value" id="statYMin">—</div>
+      </div>
+      <div class="stat-cell">
+        <div class="stat-label">Y Max</div>
+        <div class="stat-value" id="statYMax">—</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<script>
+// ═══════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════
+const state = {
+  step: 0,
+  image: null,
+  imgW: 0, imgH: 0,
+
+  // canvas transform
+  zoom: 1,
+  panX: 0, panY: 0,
+  panning: false,
+  panStart: null,
+
+  // calibration: [{px,py,label,axis,dataVal}]
+  calPoints: [],
+  calDone: false,
+
+  // color picker
+  curveColor: null, // {r,g,b}
+  tolerance: 30,
+  colorPickMode: false,
+
+  // extraction mode
+  extractMode: 'manual', // 'manual' | 'auto'
+
+  // extracted data
+  dataPoints: [], // [{px, py, x, y}]
+
+  // edit tool
+  editTool: 'add', // 'add' | 'select' | 'box'
+  selectedPoints: new Set(),
+
+  // modal resolve
+  modalResolve: null,
+};
+
+// ═══════════════════════════════════════
+//  DOM refs
+// ═══════════════════════════════════════
+const canvas = document.getElementById('mainCanvas');
+const ctx = canvas.getContext('2d');
+const previewCanvas = document.getElementById('previewCanvas');
+const pctx = previewCanvas.getContext('2d');
+const uploadOverlay = document.getElementById('uploadOverlay');
+const canvasToolbar = document.getElementById('canvasToolbar');
+const canvasHint = document.getElementById('canvasHint');
+const zoomBadge = document.getElementById('zoomBadge');
+const fileInput = document.getElementById('fileInput');
+const toast = document.getElementById('toast');
+const coordDisplay = document.getElementById('coordDisplay');
+
+// Sidebar panels
+const panels = {
+  upload: document.getElementById('panelUpload'),
+  calibrate: document.getElementById('panelCalibrate'),
+  extract: document.getElementById('panelExtract'),
+  export: document.getElementById('panelExport'),
+};
+
+
+
+// ═══════════════════════════════════════
+//  UTILITIES
+// ═══════════════════════════════════════
+function showToast(msg, duration = 2500) {
+  toast.textContent = msg;
+  toast.classList.add('show');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => toast.classList.remove('show'), duration);
+}
+
+function setHint(msg) {
+  canvasHint.innerHTML = msg;
+  canvasHint.classList.toggle('hidden', !msg);
+}
+
+function fmt(n) {
+  if (n === null || n === undefined || isNaN(n)) return '—';
+  if (Math.abs(n) >= 1000 || (Math.abs(n) < 0.001 && n !== 0)) return n.toExponential(3);
+  return parseFloat(n.toPrecision(5)).toString();
+}
+
+function colorDistance(r1,g1,b1,r2,g2,b2) {
+  return Math.sqrt((r1-r2)**2+(g1-g2)**2+(b1-b2)**2);
+}
+
+// ═══════════════════════════════════════
+//  STEP MANAGEMENT
+// ═══════════════════════════════════════
+function setStep(s) {
+  state.step = s;
+  // header buttons
+  for (let i=0;i<4;i++) {
+    const b = document.getElementById('sBtn'+i);
+    b.disabled = i > s && i > 1;
+    b.className = 'step-btn' + (i===s?' active':(i<s?' done':''));
+  }
+  // sidebar panels
+  ['upload','calibrate','extract','export'].forEach((k,i) => {
+    panels[k].classList.toggle('hidden', i !== s);
+  });
+}
+
+document.getElementById('headerSteps').addEventListener('click', e => {
+  const btn = e.target.closest('.step-btn');
+  if (!btn || btn.disabled) return;
+  const s = +btn.dataset.step;
+  if (s <= state.step || (state.calDone && s <= 3)) setStep(s);
+});
+
+// ═══════════════════════════════════════
+//  FILE LOADING
+// ═══════════════════════════════════════
+function loadImage(file) {
+  const reader = new FileReader();
+  reader.onload = e => {
+    const img = new Image();
+    img.onload = () => {
+      state.image = img;
+      state.imgW = img.width;
+      state.imgH = img.height;
+      state.calPoints = [];
+      state.dataPoints = [];
+      state.calDone = false;
+      canvas.width = img.width;
+      canvas.height = img.height;
+      uploadOverlay.classList.add('hidden');
+      canvasToolbar.classList.remove('hidden');
+      zoomBadge.classList.remove('hidden');
+      fitToWindow();
+      setStep(1);
+      renderCanvas();
+      document.getElementById('imgInfo').textContent = `${img.width} × ${img.height}px`;
+      document.getElementById('sBtn1').disabled = false;
+      document.getElementById('sBtn2').disabled = false;
+      document.getElementById('sBtn3').disabled = false;
+      updateCalUI();
+      setHint('Click <em>X₁</em> on the graph — enter its value in the sidebar');
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+fileInput.addEventListener('change', e => e.target.files[0] && loadImage(e.target.files[0]));
+document.getElementById('btnChangeImage').addEventListener('click', () => fileInput.click());
+
+const uploadZone = document.getElementById('uploadZone');
+uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('drag-over'); });
+uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('drag-over'));
+uploadZone.addEventListener('drop', e => {
+  e.preventDefault();
+  uploadZone.classList.remove('drag-over');
+  const f = e.dataTransfer.files[0];
+  if (f && f.type.startsWith('image/')) loadImage(f);
+});
+uploadZone.addEventListener('click', e => { if (e.target !== document.querySelector('label[for=fileInput]')) fileInput.click(); });
+
+// paste
+window.addEventListener('paste', e => {
+  const item = Array.from(e.clipboardData.items).find(i => i.type.startsWith('image/'));
+  if (item) loadImage(item.getAsFile());
+});
+
+// ═══════════════════════════════════════
+//  CANVAS TRANSFORM (zoom / pan)
+// ═══════════════════════════════════════
+function fitToWindow() {
+  if (!state.image) return;
+  const wrap = document.getElementById('canvasWrap');
+  const ww = wrap.clientWidth - 40;
+  const wh = wrap.clientHeight - 40;
+  const z = Math.min(ww / state.imgW, wh / state.imgH, 2);
+  state.zoom = z;
+  state.panX = (wrap.clientWidth - state.imgW * z) / 2;
+  state.panY = (wrap.clientHeight - state.imgH * z) / 2;
+  applyTransform();
+}
+
+function applyTransform() {
+  canvas.style.transform = `translate(${state.panX}px, ${state.panY}px) scale(${state.zoom})`;
+  zoomBadge.textContent = Math.round(state.zoom * 100) + '%';
+}
+
+document.getElementById('toolZoomIn').addEventListener('click', () => changeZoom(1.25));
+document.getElementById('toolZoomOut').addEventListener('click', () => changeZoom(0.8));
+document.getElementById('toolFit').addEventListener('click', fitToWindow);
+const toolPan = document.getElementById('toolPan');
+toolPan.addEventListener('click', () => {
+  state.panMode = !state.panMode;
+  toolPan.classList.toggle('active', state.panMode);
+  canvas.style.cursor = state.panMode ? 'grab' : 'crosshair';
+});
+
+function changeZoom(factor, cx, cy) {
+  const wrap = document.getElementById('canvasWrap');
+  cx = cx ?? wrap.clientWidth / 2;
+  cy = cy ?? wrap.clientHeight / 2;
+  const newZ = Math.max(0.1, Math.min(8, state.zoom * factor));
+  state.panX = cx - (cx - state.panX) * (newZ / state.zoom);
+  state.panY = cy - (cy - state.panY) * (newZ / state.zoom);
+  state.zoom = newZ;
+  applyTransform();
+}
+
+// Wheel zoom
+document.getElementById('canvasWrap').addEventListener('wheel', e => {
+  if (!state.image) return;
+  e.preventDefault();
+  const rect = e.currentTarget.getBoundingClientRect();
+  changeZoom(e.deltaY < 0 ? 1.1 : 0.9, e.clientX - rect.left, e.clientY - rect.top);
+}, { passive: false });
+
+const wrap = document.getElementById('canvasWrap');
+const overlayCanvas = document.getElementById('overlayCanvas');
+const octx = overlayCanvas.getContext('2d');
+
+// Keep overlay canvas sized to wrap
+function resizeOverlay() {
+  overlayCanvas.width  = wrap.clientWidth;
+  overlayCanvas.height = wrap.clientHeight;
+}
+resizeOverlay();
+new ResizeObserver(resizeOverlay).observe(wrap);
+
+function wrapToImage(clientX, clientY) {
+  const rect = wrap.getBoundingClientRect();
+  return {
+    x: (clientX - rect.left - state.panX) / state.zoom,
+    y: (clientY - rect.top  - state.panY) / state.zoom,
+  };
+}
+// Convert image-space px/py → overlay screen coords
+function imageToOverlay(imgX, imgY) {
+  return {
+    x: imgX * state.zoom + state.panX,
+    y: imgY * state.zoom + state.panY,
+  };
+}
+
+function clearOverlay() {
+  octx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+}
+
+// ═══════════════════════════════════════
+//  UNIFIED POINTER STATE
+// ═══════════════════════════════════════
+let drag = null;
+// drag = { tool: 'pan'|'box'|'lasso', startCx, startCy, moved, additive,
+//           [box] startImgX, startImgY,
+//           [lasso] points: [{cx,cy}] }
+
+wrap.addEventListener('mousedown', e => {
+  if (e.button === 1 || (state.panMode && e.button === 0)) {
+    drag = { tool: 'pan', startCx: e.clientX, startCy: e.clientY, moved: false };
+    state.panStart = { x: e.clientX - state.panX, y: e.clientY - state.panY };
+    canvas.style.cursor = 'grabbing';
+    e.preventDefault();
+    return;
+  }
+  if (e.button !== 0) return;
+  if (state.step !== 2 || state.colorPickMode) return;
+
+  if (state.editTool === 'box' || state.editTool === 'lasso') {
+    const img = wrapToImage(e.clientX, e.clientY);
+    drag = {
+      tool: state.editTool,
+      startCx: e.clientX, startCy: e.clientY,
+      startImgX: img.x, startImgY: img.y,
+      moved: false,
+      additive: e.shiftKey,
+      points: [{ cx: e.clientX, cy: e.clientY }],
+    };
+    e.preventDefault();
+  }
+});
+
+window.addEventListener('mousemove', e => {
+  if (!drag) {
+    // Coord display when hovering
+    if (state.image && wrap.matches(':hover')) {
+      const p = wrapToImage(e.clientX, e.clientY);
+      if (state.calDone) {
+        const d = pixelToData(p.x, p.y);
+        coordDisplay.textContent = `x: ${fmt(d.x)}  y: ${fmt(d.y)}`;
+      } else {
+        coordDisplay.textContent = `px: ${Math.round(p.x)}, ${Math.round(p.y)}`;
+      }
+    }
+    return;
+  }
+
+  const dx = e.clientX - drag.startCx;
+  const dy = e.clientY - drag.startCy;
+  if (Math.abs(dx) > 2 || Math.abs(dy) > 2) drag.moved = true;
+
+  if (drag.tool === 'pan') {
+    state.panX = e.clientX - state.panStart.x;
+    state.panY = e.clientY - state.panStart.y;
+    applyTransform();
+    return;
+  }
+
+  if (!drag.moved) return;
+
+  const wRect = wrap.getBoundingClientRect();
+  clearOverlay();
+
+  if (drag.tool === 'box') {
+    const cx1 = Math.min(drag.startCx, e.clientX) - wRect.left;
+    const cy1 = Math.min(drag.startCy, e.clientY) - wRect.top;
+    const cw  = Math.abs(dx);
+    const ch  = Math.abs(dy);
+    octx.strokeStyle = '#ff6b35';
+    octx.lineWidth   = 1.5;
+    octx.setLineDash([5, 3]);
+    octx.strokeRect(cx1, cy1, cw, ch);
+    octx.fillStyle = 'rgba(255,107,53,0.08)';
+    octx.fillRect(cx1, cy1, cw, ch);
+    octx.setLineDash([]);
+    // Show which points are inside
+    drawSelectionPreview(e, drag);
+  }
+
+  if (drag.tool === 'lasso') {
+    drag.points.push({ cx: e.clientX, cy: e.clientY });
+    const pts = drag.points;
+    octx.beginPath();
+    octx.moveTo(pts[0].cx - wRect.left, pts[0].cy - wRect.top);
+    for (let i = 1; i < pts.length; i++) {
+      octx.lineTo(pts[i].cx - wRect.left, pts[i].cy - wRect.top);
+    }
+    octx.strokeStyle = '#ff6b35';
+    octx.lineWidth   = 1.5;
+    octx.setLineDash([5, 3]);
+    octx.stroke();
+    octx.setLineDash([]);
+    // Close path preview
+    if (pts.length > 2) {
+      octx.beginPath();
+      octx.setLineDash([3, 5]);
+      octx.moveTo(pts[pts.length-1].cx - wRect.left, pts[pts.length-1].cy - wRect.top);
+      octx.lineTo(pts[0].cx - wRect.left, pts[0].cy - wRect.top);
+      octx.strokeStyle = 'rgba(255,107,53,0.4)';
+      octx.lineWidth   = 1;
+      octx.stroke();
+      octx.setLineDash([]);
+    }
+    drawSelectionPreview(e, drag);
+  }
+});
+
+// Draw a preview highlight of points that would be selected
+function drawSelectionPreview(e, drag) {
+  const wRect = wrap.getBoundingClientRect();
+  const previewSet = computeSelectionFromDrag(e, drag);
+  const sz = Math.max(3, 6 / state.zoom);
+  previewSet.forEach(i => {
+    const pt = state.dataPoints[i];
+    if (state.selectedPoints.has(i)) return; // already selected, rendered in main canvas
+    const sc = imageToOverlay(pt.px, pt.py);
+    octx.beginPath();
+    octx.arc(sc.x, sc.y, (sz * state.zoom) * 1.4, 0, Math.PI * 2);
+    octx.fillStyle = 'rgba(255,107,53,0.5)';
+    octx.fill();
+    octx.strokeStyle = '#ff6b35';
+    octx.lineWidth = 1.5;
+    octx.stroke();
+  });
+}
+
+function computeSelectionFromDrag(e, drag) {
+  const result = new Set();
+  if (drag.tool === 'box') {
+    const endImg = wrapToImage(e.clientX, e.clientY);
+    const x1 = Math.min(drag.startImgX, endImg.x);
+    const x2 = Math.max(drag.startImgX, endImg.x);
+    const y1 = Math.min(drag.startImgY, endImg.y);
+    const y2 = Math.max(drag.startImgY, endImg.y);
+    state.dataPoints.forEach((p, i) => {
+      if (p.px >= x1 && p.px <= x2 && p.py >= y1 && p.py <= y2) result.add(i);
+    });
+  } else if (drag.tool === 'lasso') {
+    const wRect = wrap.getBoundingClientRect();
+    // Build polygon in image space from screen-space lasso points
+    const poly = drag.points.map(pt => wrapToImage(pt.cx, pt.cy));
+    state.dataPoints.forEach((p, i) => {
+      if (pointInPolygon(p.px, p.py, poly)) result.add(i);
+    });
+  }
+  return result;
+}
+
+function pointInPolygon(px, py, poly) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const xi = poly[i].x, yi = poly[i].y;
+    const xj = poly[j].x, yj = poly[j].y;
+    const intersect = ((yi > py) !== (yj > py)) && (px < (xj - xi) * (py - yi) / (yj - yi) + xi);
+    if (intersect) inside = !inside;
+  }
+  return inside;
+}
+
+window.addEventListener('mouseup', e => {
+  if (!drag) return;
+  const wasDrag = drag.moved;
+  const tool    = drag.tool;
+
+  if (tool === 'pan') {
+    state.panning = false;
+    canvas.style.cursor = state.panMode ? 'grab' : 'crosshair';
+    drag = null;
+    return;
+  }
+
+  clearOverlay();
+
+  if (wasDrag && (tool === 'box' || tool === 'lasso')) {
+    const selected = computeSelectionFromDrag(e, drag);
+    if (drag.additive) {
+      // Shift: toggle — deselect already-selected, select new ones
+      selected.forEach(i => {
+        if (state.selectedPoints.has(i)) state.selectedPoints.delete(i);
+        else state.selectedPoints.add(i);
+      });
+    } else {
+      state.selectedPoints.clear();
+      selected.forEach(i => state.selectedPoints.add(i));
+    }
+    renderCanvas();
+    updateSelCount();
+  }
+
+  drag = null;
+});
+
+// Click (no-drag) — guard with a separate hasDragged flag per pointerdown cycle
+wrap.addEventListener('click', e => {
+  if (drag) return; // drag still in progress (shouldn't happen)
+  if (state.panMode) return;
+
+  const p = wrapToImage(e.clientX, e.clientY);
+  if (p.x < 0 || p.y < 0 || p.x > state.imgW || p.y > state.imgH) return;
+
+  if (state.step === 1) {
+    handleCalibrationClick(p.x, p.y);
+    return;
+  }
+  if (state.step !== 2) return;
+
+  if (state.colorPickMode) { pickColor(p.x, p.y); return; }
+
+  if (state.editTool === 'add') {
+    addDataPoint(p.x, p.y);
+  } else if (state.editTool === 'select') {
+    toggleSelectNearest(p.x, p.y, e.shiftKey);
+  } else if (state.editTool === 'box' || state.editTool === 'lasso') {
+    // Bare click without drag — clear or shift-toggle nearest
+    if (e.shiftKey) {
+      toggleSelectNearest(p.x, p.y, true);
+    } else {
+      state.selectedPoints.clear();
+      renderCanvas();
+      updateSelCount();
+    }
+  }
+});
+
+wrap.addEventListener('mouseleave', () => {
+  coordDisplay.textContent = 'x: — y: —';
+});
+
+canvas.addEventListener('contextmenu', e => {
+  e.preventDefault();
+  if (state.step === 2 && state.editTool === 'add') {
+    const p = wrapToImage(e.clientX, e.clientY);
+    removeNearestPoint(p.x, p.y);
+  }
+});
+
+window.addEventListener('keydown', e => {
+  if ((e.key === 'Delete' || e.key === 'Backspace') && state.step === 2 && state.selectedPoints.size > 0) {
+    if (document.activeElement.tagName === 'INPUT') return;
+    deleteSelected();
+  }
+  // Escape = clear selection
+  if (e.key === 'Escape' && state.step === 2) {
+    state.selectedPoints.clear();
+    clearOverlay();
+    renderCanvas();
+    updateSelCount();
+  }
+});
+
+// ═══════════════════════════════════════
+//  CALIBRATION
+// ═══════════════════════════════════════
+const CAL_DEFS = [
+  { id: 'X1', label: 'X₁', axis: 'x', color: '#ff6b35', fields: ['x'] },
+  { id: 'X2', label: 'X₂', axis: 'x', color: '#ff6b35', fields: ['x'] },
+  { id: 'Y1', label: 'Y₁', axis: 'y', color: '#00e5c8', fields: ['y'] },
+  { id: 'Y2', label: 'Y₂', axis: 'y', color: '#00e5c8', fields: ['y'] },
+];
+
+// Pending calibration click waiting for value input
+let pendingCal = null; // { px, py, def }
+
+function handleCalibrationClick(px, py) {
+  const idx = state.calPoints.length;
+  if (idx >= 4) { showToast('Already have 4 calibration points'); return; }
+  if (pendingCal) { showToast('Confirm or cancel the current point first'); return; }
+
+  const def = CAL_DEFS[idx];
+  pendingCal = { px, py, def };
+
+  // Show a ghost crosshair immediately
+  renderCanvas();
+  drawCrossHair(ctx, px, py, def.color + '88', '?');
+
+  // Show inline input box in sidebar
+  const box = document.getElementById('calInputBox');
+  document.getElementById('cibDot').style.background = def.color;
+  document.getElementById('cibLabel').textContent = `Value for ${def.label}`;
+  document.getElementById('cibSub').textContent = `px: ${Math.round(px)}, ${Math.round(py)}`;
+  const inp = document.getElementById('cibInput');
+  inp.value = '';
+  inp.placeholder = def.axis === 'x' ? 'X real-world value' : 'Y real-world value';
+  inp.style.borderColor = '';
+  box.classList.remove('hidden');
+  inp.focus();
+
+  setHint(`<em>${def.label}</em> marked — enter its value in the sidebar`);
+}
+
+// Inline input box confirm / cancel
+document.getElementById('cibOk').addEventListener('click', confirmCalPoint);
+document.getElementById('cibInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') confirmCalPoint();
+  if (e.key === 'Escape') cancelCalPoint();
+});
+document.getElementById('cibCancel').addEventListener('click', cancelCalPoint);
+
+function confirmCalPoint() {
+  const inp = document.getElementById('cibInput');
+  const v = parseFloat(inp.value);
+  if (isNaN(v)) { inp.style.borderColor = '#ff5555'; inp.focus(); return; }
+
+  const { px, py, def } = pendingCal;
+  pendingCal = null;
+  document.getElementById('calInputBox').classList.add('hidden');
+
+  state.calPoints.push({ px, py, label: def.label, axis: def.axis, color: def.color, dataVal: v });
+  updateCalUI();
+  renderCanvas();
+
+  const next = CAL_DEFS[state.calPoints.length];
+  if (state.calPoints.length === 4) {
+    state.calDone = true;
+    setHint('Calibration complete! ✓');
+    setTimeout(() => setHint(''), 2000);
+    showToast('Calibration complete! Switch to Extract tab.');
+    document.getElementById('sBtn2').disabled = false;
+  } else {
+    setHint(`Now click <em>${next.label}</em> on the graph`);
+  }
+}
+
+function cancelCalPoint() {
+  pendingCal = null;
+  document.getElementById('calInputBox').classList.add('hidden');
+  renderCanvas();
+  const next = CAL_DEFS[state.calPoints.length];
+  setHint(`Click <em>${next.label}</em> on the graph`);
+}
+
+function updateCalUI() {
+  const list = document.getElementById('calPointsList');
+  list.innerHTML = CAL_DEFS.map((def, i) => {
+    const pt = state.calPoints[i];
+    const isPending = pendingCal && CAL_DEFS.indexOf(pendingCal.def) === i;
+    return `<div class="cal-point" style="${isPending ? 'border:1px solid '+def.color+';background:var(--surface3)' : ''}">
+      <div class="cal-dot" style="background:${def.color}"></div>
+      <span class="cal-label">${def.label}</span>
+      ${pt
+        ? `<span class="cal-val">${fmt(pt.dataVal)}</span>
+           <span class="cal-status ok">✓</span>
+           <button class="cal-del" data-idx="${i}" title="Remove this point">✕</button>`
+        : `<span class="cal-val" style="color:var(--text3)">${isPending ? '…' : '—'}</span>
+           <span class="cal-status pending">${isPending ? '●' : '○'}</span>`
+      }
+    </div>`;
+  }).join('');
+
+  // Wire up delete buttons
+  list.querySelectorAll('.cal-del').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const idx = +btn.dataset.idx;
+      removeCalPoint(idx);
+    });
+  });
+}
+
+function removeCalPoint(idx) {
+  // Can't remove if a pending input is open
+  if (pendingCal) { showToast('Confirm or cancel the current point first'); return; }
+  // Remove this point and all points after it (they depend on order)
+  state.calPoints.splice(idx);
+  state.calDone = false;
+  updateCalUI();
+  renderCanvas();
+  const next = CAL_DEFS[state.calPoints.length];
+  setHint(`Click <em>${next.label}</em> on the graph`);
+  showToast(`${CAL_DEFS[idx].label} removed — re-click to replace`);
+}
+
+document.getElementById('btnClearCal').addEventListener('click', () => {
+  state.calPoints = [];
+  state.calDone = false;
+  state.dataPoints = [];
+  pendingCal = null;
+  document.getElementById('calInputBox').classList.add('hidden');
+  updateCalUI();
+  renderCanvas();
+  setHint('Click <em>X₁</em> on the graph — enter its value in the sidebar');
+  showToast('Calibration cleared');
+});
+
+// ═══════════════════════════════════════
+//  COORDINATE TRANSFORM
+// ═══════════════════════════════════════
+function pixelToData(px, py) {
+  if (!state.calDone || state.calPoints.length < 4) return { x: null, y: null };
+  const [X1, X2, Y1, Y2] = state.calPoints;
+  const logX = document.getElementById('logX').checked;
+  const logY = document.getElementById('logY').checked;
+
+  // X: interpolate between X1 and X2
+  let x;
+  if (logX) {
+    const t = (px - X1.px) / (X2.px - X1.px);
+    x = X1.dataVal * Math.pow(X2.dataVal / X1.dataVal, t);
+  } else {
+    x = X1.dataVal + (px - X1.px) * (X2.dataVal - X1.dataVal) / (X2.px - X1.px);
+  }
+
+  // Y: interpolate between Y1 and Y2
+  let y;
+  if (logY) {
+    const t = (py - Y1.py) / (Y2.py - Y1.py);
+    y = Y1.dataVal * Math.pow(Y2.dataVal / Y1.dataVal, t);
+  } else {
+    y = Y1.dataVal + (py - Y1.py) * (Y2.dataVal - Y1.dataVal) / (Y2.py - Y1.py);
+  }
+
+  return { x, y };
+}
+
+// ═══════════════════════════════════════
+//  EXTRACTION
+// ═══════════════════════════════════════
+function setExtractionMode(m) {
+  state.extractMode = m;
+  document.getElementById('btnModeManual').classList.toggle('btn-primary', m === 'manual');
+  document.getElementById('btnModeManual').classList.toggle('btn-secondary', m !== 'manual');
+  document.getElementById('btnModeAuto').classList.toggle('btn-primary', m === 'auto');
+  document.getElementById('btnModeAuto').classList.toggle('btn-secondary', m !== 'auto');
+  document.getElementById('autoInfo').classList.toggle('hidden', m !== 'auto');
+
+  if (m === 'manual') {
+    setEditTool('add');
+    state.colorPickMode = false;
+  } else {
+    setHint('First, click the color swatch to pick curve color from image');
+  }
+}
+
+function setEditTool(t) {
+  state.editTool = t;
+  const map = { add: 'etAdd', select: 'etSelect', box: 'etBox', lasso: 'etLasso' };
+  Object.entries(map).forEach(([key, id]) => {
+    document.getElementById(id).classList.toggle('active', key === t);
+  });
+  if (t === 'add') {
+    canvas.style.cursor = 'crosshair';
+    setHint('<em>Click</em> curve to add &nbsp;·&nbsp; <em>right-click</em> to remove nearest');
+  } else if (t === 'select') {
+    canvas.style.cursor = 'pointer';
+    setHint('<em>Click</em> a point to select/deselect &nbsp;·&nbsp; <em>Shift+click</em> adds to selection &nbsp;·&nbsp; <em>Del</em> to delete');
+  } else if (t === 'box') {
+    canvas.style.cursor = 'crosshair';
+    setHint('<em>Drag</em> to box-select &nbsp;·&nbsp; <em>Shift+drag</em> toggles selection &nbsp;·&nbsp; <em>Del</em> to delete');
+  } else if (t === 'lasso') {
+    canvas.style.cursor = 'crosshair';
+    setHint('<em>Draw</em> freehand around points &nbsp;·&nbsp; <em>Shift+draw</em> toggles selection &nbsp;·&nbsp; <em>Del</em> to delete');
+  }
+  state.colorPickMode = false;
+}
+
+function toggleSelectNearest(px, py, additive) {
+  if (!state.dataPoints.length) return;
+  let best = Infinity, bestIdx = -1;
+  state.dataPoints.forEach((p, i) => {
+    const d = Math.hypot(p.px - px, p.py - py);
+    if (d < best) { best = d; bestIdx = i; }
+  });
+  const hitRadius = 16 / state.zoom;
+  if (bestIdx === -1 || best > hitRadius) {
+    if (!additive) { state.selectedPoints.clear(); renderCanvas(); updateSelCount(); }
+    return;
+  }
+  if (!additive) state.selectedPoints.clear();
+  if (state.selectedPoints.has(bestIdx)) state.selectedPoints.delete(bestIdx);
+  else state.selectedPoints.add(bestIdx);
+  renderCanvas(); updateSelCount();
+}
+
+function deleteSelected() {
+  if (!state.selectedPoints.size) return;
+  state.dataPoints = state.dataPoints.filter((_, i) => !state.selectedPoints.has(i));
+  state.selectedPoints.clear();
+  renderCanvas(); updateDataTable(); updatePreviewChart(); updateStats(); updateSelCount();
+  showToast('Deleted selected points');
+}
+
+function updateSelCount() {
+  const n = state.selectedPoints.size;
+  const el = document.getElementById('selCount');
+  const delBtn = document.getElementById('btnDeleteSelected');
+  el.innerHTML = n > 0 ? `<em>${n}</em> point${n>1?'s':''} selected` : '';
+  delBtn.disabled = n === 0;
+}
+
+// Edit tool button wiring
+document.getElementById('etAdd').addEventListener('click', () => setEditTool('add'));
+document.getElementById('etSelect').addEventListener('click', () => setEditTool('select'));
+document.getElementById('etBox').addEventListener('click', () => setEditTool('box'));
+document.getElementById('etLasso').addEventListener('click', () => setEditTool('lasso'));
+document.getElementById('btnDeleteSelected').addEventListener('click', deleteSelected);
+document.getElementById('btnSelectAll').addEventListener('click', () => {
+  state.dataPoints.forEach((_, i) => state.selectedPoints.add(i));
+  renderCanvas(); updateSelCount();
+});
+
+// Color swatch click → enter pick mode
+document.getElementById('colorSwatch').addEventListener('click', () => {
+  state.colorPickMode = !state.colorPickMode;
+  if (state.colorPickMode) {
+    setHint('<em>Click anywhere on the curve</em> to sample its color');
+    canvas.style.cursor = 'cell';
+    showToast('Click on the curve to sample its color');
+  } else {
+    canvas.style.cursor = 'crosshair';
+    setHint('');
+  }
+});
+
+document.getElementById('tolerance').addEventListener('input', e => {
+  state.tolerance = +e.target.value;
+  document.getElementById('tolVal').textContent = e.target.value;
+});
+
+function pickColor(px, py) {
+  if (!state.image) return;
+  // Draw image to offscreen canvas to read pixel
+  const off = document.createElement('canvas');
+  off.width = state.imgW; off.height = state.imgH;
+  const oc = off.getContext('2d');
+  oc.drawImage(state.image, 0, 0);
+  const d = oc.getImageData(Math.round(px), Math.round(py), 1, 1).data;
+  state.curveColor = { r: d[0], g: d[1], b: d[2] };
+
+  // Draw swatch
+  const sw = document.getElementById('colorSwatch');
+  const sc = sw.getContext('2d');
+  sc.fillStyle = `rgb(${d[0]},${d[1]},${d[2]})`;
+  sc.fillRect(0,0,36,36);
+  document.getElementById('swatchHex').textContent =
+    '#' + [d[0],d[1],d[2]].map(v=>v.toString(16).padStart(2,'0')).join('').toUpperCase();
+
+  state.colorPickMode = false;
+  canvas.style.cursor = 'crosshair';
+  setHint('Color picked — now click <em>Run Auto-Trace</em>');
+  showToast('Curve color sampled!');
+}
+
+function addDataPoint(px, py) {
+  if (!state.calDone) { showToast('Complete calibration first'); return; }
+  const d = pixelToData(px, py);
+  state.dataPoints.push({ px, py, x: d.x, y: d.y });
+  state.dataPoints.sort((a,b) => a.x - b.x);
+  renderCanvas();
+  updateDataTable();
+  updatePreviewChart();
+  updateStats();
+}
+
+function removeNearestPoint(px, py) {
+  if (!state.dataPoints.length) return;
+  let best = Infinity, bestIdx = -1;
+  state.dataPoints.forEach((p, i) => {
+    const d = Math.hypot(p.px - px, p.py - py);
+    if (d < best) { best = d; bestIdx = i; }
+  });
+  if (best < 20 / state.zoom) {
+    state.dataPoints.splice(bestIdx, 1);
+    renderCanvas(); updateDataTable(); updatePreviewChart(); updateStats();
+  }
+}
+
+// Auto trace
+document.getElementById('btnAutoTrace').addEventListener('click', async () => {
+  if (!state.image || !state.calDone) { showToast('Load image and calibrate first'); return; }
+  if (!state.curveColor) { showToast('Pick curve color first'); return; }
+
+  const btn = document.getElementById('btnAutoTrace');
+  btn.disabled = true;
+  btn.textContent = 'Tracing…';
+  const progress = document.getElementById('progressFill');
+
+  // Offscreen canvas
+  const off = document.createElement('canvas');
+  off.width = state.imgW; off.height = state.imgH;
+  const oc = off.getContext('2d');
+  oc.drawImage(state.image, 0, 0);
+  const imageData = oc.getImageData(0, 0, state.imgW, state.imgH);
+  const data = imageData.data;
+  const { r: cr, g: cg, b: cb } = state.curveColor;
+  const tol = state.tolerance;
+  const cols = Math.min(+document.getElementById('xResolution').value, state.imgW);
+
+  state.dataPoints = [];
+  const extracted = [];
+
+  for (let ci = 0; ci < cols; ci++) {
+    const px = Math.round(ci * (state.imgW - 1) / (cols - 1));
+    // find all matching pixels in this column
+    let ySum = 0, count = 0;
+    for (let row = 0; row < state.imgH; row++) {
+      const idx = (row * state.imgW + px) * 4;
+      if (colorDistance(data[idx], data[idx+1], data[idx+2], cr, cg, cb) < tol) {
+        ySum += row;
+        count++;
+      }
+    }
+    if (count > 0) {
+      const py = ySum / count;
+      extracted.push({ px, py });
+    }
+    if (ci % 20 === 0) {
+      progress.style.width = (ci / cols * 100) + '%';
+      await new Promise(r => setTimeout(r, 0));
+    }
+  }
+
+  progress.style.width = '100%';
+  extracted.forEach(({px,py}) => {
+    const d = pixelToData(px, py);
+    state.dataPoints.push({ px, py, x: d.x, y: d.y });
+  });
+  state.dataPoints.sort((a,b) => a.x - b.x);
+
+  setTimeout(() => { progress.style.width = '0%'; }, 800);
+  btn.disabled = false;
+  btn.textContent = '⚡ Run Auto-Trace';
+  renderCanvas();
+  updateDataTable();
+  updatePreviewChart();
+  updateStats();
+  state.selectedPoints.clear();
+  updateSelCount();
+  showToast(`Extracted ${state.dataPoints.length} data points!`);
+  if (state.dataPoints.length > 0) {
+    setEditTool('add');
+    setHint('<em>Add</em> missed points by clicking &nbsp;·&nbsp; use <em>Box</em> or <em>Select</em> tool to delete unwanted ones');
+  }
+});
+
+document.getElementById('btnFinishExtract').addEventListener('click', () => {
+  if (!state.dataPoints.length) { showToast('Add at least one data point first'); return; }
+  setStep(3);
+  updateDataTable();
+  updateStats();
+  updatePreviewChart();
+});
+
+document.getElementById('btnClearPoints').addEventListener('click', () => {
+  state.dataPoints = [];
+  state.selectedPoints.clear();
+  renderCanvas(); updateDataTable(); updatePreviewChart(); updateStats(); updateSelCount();
+  showToast('Points cleared');
+});
+
+// ═══════════════════════════════════════
+//  RENDER CANVAS
+// ═══════════════════════════════════════
+function renderCanvas() {
+  if (!state.image) return;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(state.image, 0, 0);
+
+  // Draw calibration points
+  state.calPoints.forEach((pt, i) => {
+    const def = CAL_DEFS[i];
+    drawCrossHair(ctx, pt.px, pt.py, def.color, pt.label);
+  });
+
+  // Draw data points
+  const sz = Math.max(3, 6 / state.zoom);
+  // Draw connector line first (under dots)
+  if (state.dataPoints.length > 1) {
+    ctx.beginPath();
+    ctx.moveTo(state.dataPoints[0].px, state.dataPoints[0].py);
+    for (let i=1;i<state.dataPoints.length;i++) ctx.lineTo(state.dataPoints[i].px, state.dataPoints[i].py);
+    ctx.strokeStyle = 'rgba(0,229,200,0.25)';
+    ctx.lineWidth = 1.5 / state.zoom;
+    ctx.stroke();
+  }
+  state.dataPoints.forEach((pt, i) => {
+    const selected = state.selectedPoints.has(i);
+    ctx.beginPath();
+    ctx.arc(pt.px, pt.py, selected ? sz * 1.6 : sz, 0, Math.PI*2);
+    ctx.fillStyle = selected ? 'rgba(255,107,53,0.85)' : 'rgba(0,229,200,0.7)';
+    ctx.fill();
+    ctx.strokeStyle = selected ? '#ff6b35' : 'rgba(0,229,200,1)';
+    ctx.lineWidth = (selected ? 2 : 1) / state.zoom;
+    ctx.stroke();
+  });
+
+
+}
+
+function drawCrossHair(ctx, x, y, color, label) {
+  const s = Math.max(8, 14 / state.zoom);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = Math.max(1, 2 / state.zoom);
+  ctx.beginPath();
+  ctx.moveTo(x-s, y); ctx.lineTo(x+s, y);
+  ctx.moveTo(x, y-s); ctx.lineTo(x, y+s);
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(x, y, Math.max(4, 6/state.zoom), 0, Math.PI*2);
+  ctx.strokeStyle = color;
+  ctx.fillStyle = 'rgba(13,15,20,0.7)';
+  ctx.fill(); ctx.stroke();
+
+  ctx.font = `${Math.max(10, 12/state.zoom)}px Space Mono, monospace`;
+  ctx.fillStyle = color;
+  ctx.fillText(label, x + Math.max(8,10/state.zoom), y - Math.max(4,6/state.zoom));
+}
+
+// ═══════════════════════════════════════
+//  DATA TABLE & STATS
+// ═══════════════════════════════════════
+function updateDataTable() {
+  const tbody = document.getElementById('dataTableBody');
+  tbody.innerHTML = state.dataPoints.map((p,i) =>
+    `<tr><td>${i+1}</td><td>${fmt(p.x)}</td><td>${fmt(p.y)}</td></tr>`
+  ).join('');
+}
+
+function updateStats() {
+  const pts = state.dataPoints;
+  document.getElementById('statPoints').textContent = pts.length;
+  if (!pts.length) {
+    ['statXRange','statXMin','statXMax','statYMin','statYMax'].forEach(id => document.getElementById(id).textContent='—');
+    return;
+  }
+  const xs = pts.map(p=>p.x), ys = pts.map(p=>p.y);
+  const xmin=Math.min(...xs),xmax=Math.max(...xs),ymin=Math.min(...ys),ymax=Math.max(...ys);
+  document.getElementById('statXRange').textContent = fmt(xmax-xmin);
+  document.getElementById('statXMin').textContent = fmt(xmin);
+  document.getElementById('statXMax').textContent = fmt(xmax);
+  document.getElementById('statYMin').textContent = fmt(ymin);
+  document.getElementById('statYMax').textContent = fmt(ymax);
+}
+
+// ═══════════════════════════════════════
+//  PREVIEW CHART
+// ═══════════════════════════════════════
+function updatePreviewChart() {
+  const w = previewCanvas.width = previewCanvas.offsetWidth * window.devicePixelRatio || 260;
+  const h = previewCanvas.height = 220 * (window.devicePixelRatio || 1);
+  pctx.scale(window.devicePixelRatio||1, window.devicePixelRatio||1);
+  const pw = 260, ph = 220;
+  pctx.clearRect(0,0,pw,ph);
+
+  // bg
+  pctx.fillStyle = '#13161e';
+  pctx.fillRect(0,0,pw,ph);
+
+  const pad = { l:36, r:12, t:12, b:28 };
+  const cw = pw - pad.l - pad.r;
+  const ch = ph - pad.t - pad.b;
+
+  // Grid
+  pctx.strokeStyle = '#1a1e28';
+  pctx.lineWidth = 1;
+  for (let i=0;i<=4;i++) {
+    const y = pad.t + i*(ch/4);
+    pctx.beginPath(); pctx.moveTo(pad.l, y); pctx.lineTo(pad.l+cw, y); pctx.stroke();
+    const x = pad.l + i*(cw/4);
+    pctx.beginPath(); pctx.moveTo(x, pad.t); pctx.lineTo(x, pad.t+ch); pctx.stroke();
+  }
+  // Axes
+  pctx.strokeStyle = '#2a2f3d';
+  pctx.lineWidth = 1.5;
+  pctx.beginPath(); pctx.moveTo(pad.l,pad.t); pctx.lineTo(pad.l,pad.t+ch); pctx.lineTo(pad.l+cw,pad.t+ch); pctx.stroke();
+
+  const pts = state.dataPoints;
+  if (!pts.length) {
+    pctx.fillStyle = '#4f5566';
+    pctx.font = '11px Space Mono';
+    pctx.textAlign = 'center';
+    pctx.fillText('No data yet', pw/2, ph/2);
+    return;
+  }
+
+  const xs=pts.map(p=>p.x), ys=pts.map(p=>p.y);
+  const xmin=Math.min(...xs), xmax=Math.max(...xs)||1;
+  const ymin=Math.min(...ys), ymax=Math.max(...ys)||1;
+  const xr=xmax-xmin||1, yr=ymax-ymin||1;
+
+  const tx = x => pad.l + (x-xmin)/xr*cw;
+  const ty = y => pad.t + ch - (y-ymin)/yr*ch;
+
+  // Line
+  pctx.beginPath();
+  pctx.strokeStyle = 'rgba(0,229,200,0.5)';
+  pctx.lineWidth = 1.5;
+  pts.forEach((p,i) => i===0?pctx.moveTo(tx(p.x),ty(p.y)):pctx.lineTo(tx(p.x),ty(p.y)));
+  pctx.stroke();
+
+  // Points
+  pts.forEach(p => {
+    pctx.beginPath();
+    pctx.arc(tx(p.x), ty(p.y), 2.5, 0, Math.PI*2);
+    pctx.fillStyle = '#00e5c8';
+    pctx.fill();
+  });
+
+  // Axis labels
+  pctx.fillStyle = '#4f5566';
+  pctx.font = '9px Space Mono';
+  pctx.textAlign = 'right';
+  pctx.fillText(fmt(ymax), pad.l-3, pad.t+4);
+  pctx.fillText(fmt(ymin), pad.l-3, pad.t+ch);
+  pctx.textAlign = 'left';
+  pctx.fillText(fmt(xmin), pad.l, pad.t+ch+12);
+  pctx.textAlign = 'right';
+  pctx.fillText(fmt(xmax), pad.l+cw, pad.t+ch+12);
+}
+
+// ═══════════════════════════════════════
+//  EXPORT
+// ═══════════════════════════════════════
+function buildCSV() {
+  const header = 'X,Y\n';
+  return header + state.dataPoints.map(p => `${p.x},${p.y}`).join('\n');
+}
+
+document.getElementById('btnDownloadCSV').addEventListener('click', () => {
+  if (!state.dataPoints.length) { showToast('No data points to export'); return; }
+  const csv = buildCSV();
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'extracted_data.csv';
+  a.click();
+  showToast('CSV downloaded!');
+});
+
+document.getElementById('btnCopyData').addEventListener('click', () => {
+  if (!state.dataPoints.length) { showToast('No data points to copy'); return; }
+  navigator.clipboard.writeText(buildCSV()).then(() => showToast('Copied to clipboard!'));
+});
+
+// ═══════════════════════════════════════
+//  STEP NAVIGATION AUTO-ADVANCE
+// ═══════════════════════════════════════
+// When step 2 is selected, update UI
+document.getElementById('sBtn2').addEventListener('click', () => {
+  if (!state.calDone) { showToast('Complete calibration first'); return; }
+  setStep(2);
+  setExtractionMode(state.extractMode);
+});
+document.getElementById('sBtn3').addEventListener('click', () => {
+  if (!state.dataPoints.length) { showToast('Extract some data points first'); return; }
+  setStep(3);
+  updateDataTable();
+  updateStats();
+});
+document.getElementById('sBtn1').addEventListener('click', () => { setStep(1); });
+
+// Initial state
+setStep(0);
+updateCalUI();
+setHint('');
+
+// ── Theme toggle ────────────────────────────────────────────────────────────
+(function() {
+  const btn = document.getElementById('themeBtn');
+  const saved = localStorage.getItem('plotdigitizer-theme');
+  const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+  let theme = saved || (prefersDark ? 'dark' : 'light');
+
+  function applyTheme(t) {
+    theme = t;
+    document.documentElement.setAttribute('data-theme', t);
+    btn.textContent = t === 'dark' ? '🌙' : '☀️';
+    btn.title = t === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
+    localStorage.setItem('plotdigitizer-theme', t);
+  }
+
+  applyTheme(theme);
+  btn.addEventListener('click', () => applyTheme(theme === 'dark' ? 'light' : 'dark'));
+})();
+
+// Resize observer to keep chart updated
+const ro = new ResizeObserver(() => { if (state.dataPoints.length) updatePreviewChart(); });
+ro.observe(previewCanvas);
+</script>
+</body>
+</html>
